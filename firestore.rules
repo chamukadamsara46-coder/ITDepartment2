@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ADMIN ALLOWLIST: put your admin e-mail(s) here, then run: firebase deploy --only firestore:rules
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email in ['CHANGE-ME@accoladeventures.com'];
+    }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function valid(d) {
+      return d.keys().hasOnly(['feedbackId','visitorName','organization','email','contactNumber','country',
+          'selectedCompany','feedbackCategory','starRating','feedbackMessage','submissionDate','submissionTime','createdAt'])
+        && d.feedbackId == feedbackId
+        && str(d.visitorName,2,80) && str(d.organization,0,120)
+        && str(d.email,5,120) && d.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && str(d.contactNumber,0,25) && str(d.country,2,80)
+        && d.selectedCompany in ['Accolade Engineering – Wire Harness Division','RP Polymers','Corefab Industries','FRP Technologies','Auto Foam','All Companies']
+        && d.feedbackCategory in ['Exhibition Experience','Products & Services','Customer Service','Business Opportunities','Product Quality','Staff Experience','General Feedback','Suggestions']
+        && d.starRating is int && d.starRating >= 1 && d.starRating <= 5
+        && str(d.feedbackMessage,0,1000)
+        && str(d.submissionDate,10,10) && str(d.submissionTime,8,8)
+        && d.createdAt == request.time;
+    }
+    match /feedback/{feedbackId} {
+      allow create: if valid(request.resource.data);   // public: create only; same ID can never be overwritten (no update rule)
+      allow read, delete: if isAdmin();
+      allow update: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
